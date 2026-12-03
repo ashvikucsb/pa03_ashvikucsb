@@ -61,6 +61,37 @@ vector<double> NeuralNetwork::predict(DataInstance instance) {
     // their value is passed forward directly.
     // Use visitPredictNode and visitPredictNeighbor to handle the neural network math
     // at each step of your traversal.
+    
+    queue<int> q;
+    vector<bool> visited(nodes.size(), false);
+    vector<bool> isInput(nodes.size(), false);
+
+    for (int i = 0; i < input.size(); i++) {
+        int id = inputNodeIds[i];
+        nodes[id]->postActivationValue = input[i];
+        q.push(id);
+        visited[id] = true;
+        isInput[id] = true;
+    }
+
+    while (!q.empty()) {
+        int curr = q.front();
+        q.pop();
+
+        if (!isInput[curr]) {
+            visitPredictNode(curr);
+        }
+
+        for (auto& r : adjacencyList[curr]) {
+            visitPredictNeighbor(r.second);
+
+            if (!visited[r.first]) {
+                q.push(r.first);
+                visited[r.first] = true;
+            }
+        }
+}
+
 
     vector<double> output;
     for (int i = 0; i < outputNodeIds.size(); i++) {
@@ -89,10 +120,11 @@ bool NeuralNetwork::contribute(double y, double p) {
     // should not be called on them.
     // The contributions map acts as your "visited" set and also stores each node's
     // computed contribution so it is not recomputed if reached by multiple paths.
-
+    for (int id : inputNodeIds) {
+        contribute(id, y, p);
+    }
 
     flush();
-
     return true;
 }
 // STUDENT TODO: IMPLEMENT
@@ -106,14 +138,35 @@ double NeuralNetwork::contribute(int nodeId, const double& y, const double& p) {
     NodeInfo* currNode = nodes.at(nodeId);
 
     // If this node is already in the contributions map, return its stored value immediately.
+    if (contributions.count(nodeId)) {
+        return contributions[nodeId];
+    }
 
     if (adjacencyList.at(nodeId).empty()) {
         // Base case: output node (no outgoing connections).
         // Seeds the backward pass with the initial error signal.
         // You do not need to understand this derivation.
         outgoingContribution = -1 * ((y - p) / (p * (1 - p)));
+    }else {
+        for (auto& r : adjacencyList[nodeId]) {
+            incomingContribution = contribute(r.first, y, p);
+            visitContributeNeighbor(r.second, incomingContribution, outgoingContribution);
+        }
     }
 
+    bool isInput = false;
+
+    for (int id : inputNodeIds) {
+        if (id == nodeId) {
+            isInput = true;
+        }
+    }
+
+    if (!isInput) {
+        visitContributeNode(nodeId, outgoingContribution);
+    }
+
+    contributions[nodeId] = outgoingContribution;
     // Before returning, store outgoingContribution in the contributions map.
 
     return outgoingContribution;
@@ -130,6 +183,18 @@ bool NeuralNetwork::update() {
     // bias update: bias = bias - (learningRate * delta)
     // weight update: weight = weight - (learningRate * delta)
     // reset the delta term for each node and connection to zero.
+
+    for (auto node : nodes) {
+        node->bias -= learningRate * node->delta;
+        node->delta = 0;
+    }
+
+    for (auto& neighbors : adjacencyList) {
+        for (auto& r : neighbors) {
+            r.second.weight -= learningRate * r.second.delta;
+            r.second.delta = 0;
+        }
+    }
     
     flush();
     return true;
