@@ -125,7 +125,6 @@ class Graph {
         // to be an accurate representation of this node. Use node id to index into this vector. 
         std::vector<NodeInfo*> nodes;
 
-
         // maintains number of nodes just for bookkeeping purposes
         int size;
 
