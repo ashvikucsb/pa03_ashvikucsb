@@ -1,3 +1,6 @@
+// Ashvik Vivekan
+// Perm: A5V7T11
+
 #include <iostream>
 #include "NeuralNetwork.hpp"
 #include "utility.hpp"
